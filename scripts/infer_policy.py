@@ -41,7 +41,7 @@ BAM_MOTOR_NAME = "xl330"
 BAM_MODEL = "m6"
 BAM_KP_FW = 200.0                 # microduck's preserved firmware stiffness
 BAM_VIN_RANGE = (6.5, 8.2)        # per-env battery voltage DR in training
-BAM_VIN_DROP_GAIN_RANGE = (0.0, 0.2)  # load-dependent sag V_drop = gain * sum|tau|
+BAM_VIN_DROP_RESISTANCE_RANGE = (0.0, 0.0732)  # load sag: V_drop = R * I, I = sum|tau|/kt
 BAM_VIN_MIN = 6.0                 # floor on effective voltage after sag
 BAM_MAX_CURRENT = None            # no extra (phase-current) limiter on top of the servo models
 # Command delay of the BAM actuator in training (mjlab ActuatorCfg delay_min_lag /
@@ -96,7 +96,7 @@ class BamCommandDelay:
         bam_ctrl.q_target[:] = self.history[-1 - lag]
 
 
-def load_mujoco_with_bam(xml_path: str, bam_model, timestep: float, vin_drop_gain, vin_min,
+def load_mujoco_with_bam(xml_path: str, bam_model, timestep: float, vin_drop_resistance, vin_min,
                          per_joint_motors=BAM_PER_JOINT_MOTORS):
     """Load the scene and hand every non-passive actuator to bam.mujoco.MujocoController.
 
@@ -153,11 +153,11 @@ def load_mujoco_with_bam(xml_path: str, bam_model, timestep: float, vin_drop_gai
     model.opt.timestep = timestep
     data = mujoco.MjData(model)
     bam_ctrl = MujocoController(carrier, names, model, data,
-                                vin_drop_gain=vin_drop_gain, vin_min=vin_min)
+                                vin_drop_resistance=vin_drop_resistance, vin_min=vin_min)
     print(f"BAM {BAM_MODEL} actuators on {len(names)} joints: "
           f"{bam_servos.describe(joint_names, motor_names)} | "
           f"vin={vin:.2f}V kp_fw={carrier.actuator.kp:.0f} "
-          f"vin_drop_gain={vin_drop_gain} vin_min={vin_min} "
+          f"vin_drop_resistance={vin_drop_resistance} vin_min={vin_min} "
           f"max_current={carrier.actuator.max_current} forcerange=+/-{force_limit:.3f}Nm")
     return model, data, bam_ctrl, names
 
@@ -1415,9 +1415,9 @@ def main():
     parser.add_argument("--vin", type=float, default=7.4,
                         help="BAM battery voltage [V]. Training samples per-env in "
                              f"{BAM_VIN_RANGE}; 7.4 = nominal 2S LiPo.")
-    parser.add_argument("--vin-drop-gain", type=float, default=0.1,
-                        help="BAM load-dependent voltage sag gain [V/Nm], V = vin - gain*sum|tau|. "
-                             f"Training samples per-env in {BAM_VIN_DROP_GAIN_RANGE}. 0 disables.")
+    parser.add_argument("--vin-drop-resistance", type=float, default=0.0732,
+                        help="BAM battery + wire resistance [Ohm], V = vin - R*sum|tau|/kt. "
+                             f"Training samples per-env in {BAM_VIN_DROP_RESISTANCE_RANGE}. 0 disables.")
     parser.add_argument("--kp-fw", type=float, default=BAM_KP_FW,
                         help="BAM firmware P-gain (training uses %(default)s).")
     parser.add_argument("--current-limit", type=float, default=0.0,
@@ -1487,11 +1487,11 @@ def main():
         # Same actuator the policies are trained against in warp (BAM M6 XL330,
         # voltage control + load-dependent friction budget), driven on CPU by
         # bam.mujoco.MujocoController. Voltage DR collapses to fixed --vin /
-        # --vin-drop-gain (training samples them per env).
+        # --vin-drop-resistance (training samples them per env).
         bam_model = load_bam_model(args.kp_fw, args.vin, args.current_limit)
-        vin_drop_gain = args.vin_drop_gain if args.vin_drop_gain > 0 else None
+        vin_drop_resistance = args.vin_drop_resistance if args.vin_drop_resistance > 0 else None
         model, data, bam_ctrl, _bam_names = load_mujoco_with_bam(
-            xml_path, bam_model, 0.005, vin_drop_gain, BAM_VIN_MIN,
+            xml_path, bam_model, 0.005, vin_drop_resistance, BAM_VIN_MIN,
             per_joint_motors=() if args.plastic_gears else BAM_PER_JOINT_MOTORS)
     else:
         model = mujoco.MjModel.from_xml_path(xml_path)
@@ -1600,7 +1600,9 @@ def main():
     if _mouth_j >= 0:
         data.qpos[model.jnt_qposadr[_mouth_j]] = policy.mouth_cmd
     if bam_ctrl is not None:
-        bam_ctrl.reset(data.qpos)   # clears voltage-drop state, q_target = current qpos
+        # Clears the controller's cached state; the stateful Feetech law re-seeds
+        # its goal limiter from the position it is fed on the next update.
+        bam_ctrl.reset()
         if not args.no_bam_delay:
             policy.bam_delay = BamCommandDelay(BAM_DELAY_MIN_LAG, BAM_DELAY_MAX_LAG)
             policy.bam_delay.reset(policy.full_targets(policy.default_pose))

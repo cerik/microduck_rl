@@ -56,7 +56,7 @@ def _deterministic_cfg(num_envs: int = 4):
     robot = copy.deepcopy(cfg.scene.entities["robot"])
     actuator = robot.articulation.actuators[0]
     robot.articulation.actuators = (
-        replace(actuator, vin=7.4, vin_range=None, vin_drop_gain_range=None),
+        replace(actuator, vin=7.4, vin_range=None, vin_drop_resistance_range=None),
     )
     cfg.scene.entities["robot"] = robot
 

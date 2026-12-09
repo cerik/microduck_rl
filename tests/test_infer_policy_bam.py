@@ -43,7 +43,7 @@ def test_cpu_bam_constants_mirror_training_cfg(ip):
     assert ip.BAM_MODEL == k["model"]
     assert ip.BAM_KP_FW == k["kp_fw"]
     assert ip.BAM_VIN_RANGE == k["vin_range"]
-    assert ip.BAM_VIN_DROP_GAIN_RANGE == k["vin_drop_gain_range"]
+    assert ip.BAM_VIN_DROP_RESISTANCE_RANGE == k["vin_drop_resistance_range"]
     assert ip.BAM_VIN_MIN == k["vin_min"]
     assert ip.BAM_MAX_CURRENT == k.get("max_current")
     # The training default (metal gears; MICRODUCK_PLASTIC_GEARS=1 → () there,
@@ -131,7 +131,7 @@ def test_bam_step_loop_runs_with_live_friction(bam_sim):
     jq = model.jnt_qposadr[model.actuator_trnid[:, 0]]
     home = np.array([ip.DEFAULT_POSE_BY_NAME[n] for n in names])
     data.qpos[jq] = home
-    ctrl.reset(data.qpos)
+    ctrl.reset()
     ctrl.q_target[:] = home
     mujoco.mj_forward(model, data)
     dofs = model.jnt_dofadr[model.actuator_trnid[:, 0]]

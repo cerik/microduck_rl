@@ -1,13 +1,12 @@
 """HD-1910 cfg invariants: servo model swap + the DR that follows the servos. CPU only."""
 
-import json
 import math
 
 import pytest
 
 import mjlab_microduck.tasks  # noqa: F401  (registers tasks)
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
-from mjlab_microduck.actuator import FeetechBamActuatorCfg, FrictionDRBamActuatorCfg
+from mjlab_microduck.actuator import FrictionDRBamActuatorCfg
 from mjlab_microduck.robot import hd1910_actuators as ha
 from mjlab_microduck.tasks import microduck_hd1910_env_cfg as h
 
@@ -26,8 +25,12 @@ HD1910_TASKS = (
 @pytest.mark.parametrize("task", HD1910_TASKS)
 def test_every_task_runs_on_the_feetech_actuator(task):
     acts = load_env_cfg(task).scene.entities["robot"].articulation.actuators
-    assert [type(a) for a in acts] == [FeetechBamActuatorCfg]
-    assert acts[0].json_path == str(ha.HD1910_M6_JSON)
+    assert [type(a) for a in acts] == [FrictionDRBamActuatorCfg]
+    assert (acts[0].motor_name, acts[0].model) == (
+        ha.HD1910_MOTOR_NAME,
+        ha.HD1910_MOTOR_MODEL,
+    )
+    assert acts[0].json_path is None  # bundled model, not a file in this repo
 
 
 def test_experiment_dirs_never_collide_with_the_xl330_runs():
@@ -57,8 +60,11 @@ def test_the_xl330_tasks_keep_their_own_actuator_and_dr():
     assert cfg.events["randomize_mass_inertia"].params["asset_cfg"].body_names == ("trunk_base",)
 
 
-def test_the_actuator_json_is_the_luwu_1910_one():
-    data = json.loads(ha.HD1910_M6_JSON.read_text(encoding="utf-8"))
+def test_the_motor_resolves_to_bams_bundled_1910_model():
+    from bam.model import load_model
+
+    model = load_model(motor_name=ha.HD1910_MOTOR_NAME, model=ha.HD1910_MOTOR_MODEL)
     # "sts3215" picks BAM's Feetech control law; the parameters are the 1910's.
-    assert (data["actuator"], data["model"]) == ("sts3215", "m6")
-    assert data["max_velocity"] == 100.0  # disables BAM's goal-slope limiter
+    assert type(model.actuator).__name__ == "STS3215Actuator"
+    assert model.max_velocity.value == 100.0  # goal-slope limiter off
+    assert model.actuator.stateful  # no log needed, so no subclass here

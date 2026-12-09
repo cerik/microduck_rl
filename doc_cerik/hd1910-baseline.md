@@ -5,24 +5,27 @@
 
 本仓默认的 XL330 任务（`Mjlab-*-MicroDuck`）**不匹配** Radxa Zero 3W + Feetech HD-1910
 硬件。`hd-1910` 分支增加 `-HD1910` 任务族（12 个 task id），并把 `scripts_cui/train_all.py`
-指到它们。实现只有四处：
+指到它们。实现只有三处：
 
 | 位置 | 作用 |
 |---|---|
-| `src/mjlab_microduck/robot/hd1910/1910_m6.json` | LuwuDynamics 公开的 M6 参数，逐字节原样（SHA 固定） |
-| `src/mjlab_microduck/actuator/feetech_bam.py` | 补上 BAM 只在 `load_log()` 里创建的 `q_target_smooth` |
-| `src/mjlab_microduck/robot/hd1910_actuators.py` | 执行器配置（`json_path` + 电压 + 延迟） |
+| `bam/params/feetech_hd1910_7_4V/m6.json`（**在 BAM 仓**） | LuwuDynamics 公开的 M6 参数，逐字节原样（SHA 固定），随包分发 |
+| `src/mjlab_microduck/robot/hd1910_actuators.py` | 执行器配置（`motor_name` / `model` + 电压 + 延迟） |
 | `src/mjlab_microduck/tasks/microduck_hd1910_env_cfg.py` | 换执行器 + 伺服相关 DR，**只作用于 HD-1910 任务** |
+
+> 前提：BAM 钉在分支 **`feetech_hd1910`**（Rhoban/bam `main` + 这个模型 + XL330 金属齿）。
+> 不再需要 `FeetechBamActuator` 子类——`main` 的 `STS3215Actuator` 是 `stateful` 的，
+> `q_target_smooth` 会在第一次 `compute_control` 时惰性建出来。
 
 ## 参数与来源
 
 | 项 | 值 | 可信度 |
 |---|---|---|
-| 电机 JSON | `src/mjlab_microduck/robot/hd1910/1910_m6.json` | **高** — LuwuDynamics 公开辨识原样（SHA 固定） |
+| 电机模型 | BAM 自带 `params/feetech_hd1910_7_4V/m6.json` | **高** — LuwuDynamics 公开辨识原样（SHA 固定） |
 | `kp_fw` | **5.0** | **中高** — 与该 JSON 配套；≠ 官方 BAM kp=32，≠ robotd P≈100 |
 | `vin_range` | **(6.6, 8.4)** | **高** — 规格书上限 8.4 V + robotd `BATTERY_EMPTY_V=6.6`（可用包络，不是 4 V 化学下限） |
 | `vin_min` | **6.0** | **高** — 压降后地板，与 robotd `voltage_adapt` 下限一致 |
-| `vin_drop_gain_range` | **(0, 0.2) V/Nm** | **中** — 上游 Luwu 原值；本仓 BAM 分支用 gain 写法，不是欧姆 |
+| `vin_drop_resistance_range` | **(0, 0.124752) Ω** | **中** — Luwu 的 `0.2 V/Nm × kt`；本仓 BAM 分支用电阻写法 |
 | 命令延迟 | **3–6** sim steps（15–30 ms） | **中高** |
 | 策略接口 | 50 Hz，**65 → 15**（`mouth-v1`，嘴是第 15 个动作），`action_scale=1.0` | **高** — 板端 robotd 仍是 61/14，见文末 |
 | 几何 / 质量 | 2026-12 最终 CAD（16 body、含电池、**820.7 g**） | **高** |
@@ -108,7 +111,8 @@ AttributeError: 'STS3215Actuator' object has no attribute 'q_target_smooth'
 
 原因：BAM 的 `STS3215Actuator` 只在 `load_log()` 里创建 `q_target_smooth`，而 mjlab 从不
 调用它；`compute_control` 却直接读它。任何 `ManagerBasedRlEnv(cfg)` 都会在第一步之前抛错，
-配置测试完全看不出来。`actuator/feetech_bam.py` 就是为这件事存在的。
+配置测试完全看不出来。旧分叉为此加了 `FeetechBamActuator` 子类；现在这件事由 BAM
+本身负责（`main` 的 `STS3215Actuator` 是 `stateful` 的），本仓不再需要它。
 
 该测试覆盖：obs 形状 `(4, 65)`、动作维 15、`q_target_smooth` 在**部分 reset** 时只清被
 重置的世界（其余保留），以及 20 步 NaN-free 步进（中途重置一个环境）。
@@ -135,6 +139,8 @@ uv run python scripts_cui/train_all.py --dry-run
 ## 必读限制
 
 1. **旧 XL330 / 旧 61/14 checkpoint 不要续训**（布局和电压 DR 都变了）。
+   同理：**BAM 不能退回 `xl330m288t-mg-rl` 之前的版本**，否则 `q_target_smooth` 的
+   `AttributeError` 会回来，而这个子类已经不在了。
 2. **`kp_fw=5` ≠ 板上 Feetech P**；板上仍是 `gain` × `p_scale`。
    **上板前**把板上等效 P 调进 DR 区间 (0.5, 2.0) × `kp_fw` = **2.5 – 10**：
    ```bash

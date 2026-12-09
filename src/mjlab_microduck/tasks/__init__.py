@@ -296,7 +296,7 @@ for _task_id, _make_cfg, _kw, _rl_cfg, _robot_cfg in _BACKLASH_TASKS:
 # HD-1910 (Feetech) variants — the same tasks on LuwuDynamics' public 1910 M6
 # actuator model, plus the DR that follows the servos rather than the robot
 # (firmware gain, mass). Same MJCF and policy I/O as the XL330 tasks; see
-# microduck_hd1910_env_cfg.py and robot/hd1910/README.md.
+# microduck_hd1910_env_cfg.py and bam/params/feetech_hd1910_7_4V/README.md.
 from .microduck_hd1910_env_cfg import (
     MicroduckHD1910BallKickRlCfg,
     MicroduckHD1910GroundPickRlCfg,

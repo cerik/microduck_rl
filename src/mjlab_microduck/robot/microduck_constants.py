@@ -163,7 +163,7 @@ FULL_COLLISION = CollisionCfg(
 # Exclude passive_* joints (jaw linkage in the new model has no XML actuator).
 # Voltage domain randomization (mirrors mjlab_microban):
 #   - vin_range: per-env battery voltage sampled at startup (replaces fixed vin)
-#   - vin_drop_gain_range: load-dependent voltage sag V_drop = gain * sum(|tau|)
+#   - vin_drop_resistance_range: load-dependent sag V_drop = R * I, I = sum(|tau|) / kt
 #   - vin_min: hard floor on the effective voltage after sag
 # kp_fw kept at 200 (microduck's preserved firmware stiffness; microban uses 125).
 # Metal-gear XL330-M288-T on the most loaded joints (knees, hip pitches, neck
@@ -192,7 +192,10 @@ _BAM_ACTUATOR_KWARGS = dict(
     kp_fw=200.0,  # microduck's preserved firmware stiffness (microban uses 125)
     # vin_range=(6.9, 7.9),
     vin_range=(6.5, 8.2),
-    vin_drop_gain_range=(0.0, 0.2),
+    # Load-dependent sag as an internal resistance [Ohm]: this BAM spells it that
+    # way (V_drop = R * I, I = sum|tau| / kt). 0.0732 Ohm == the old 0.2 V/Nm form
+    # times kt (0.366). The gain form does not exist on this branch.
+    vin_drop_resistance_range=(0.0, 0.0732),
     vin_min=6.0,
     # max_current=1.75,
     delay_min_lag=3,

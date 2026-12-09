@@ -1,8 +1,8 @@
 """Microduck tasks running on fifteen Feetech HD-1910 servos.
 
-LuwuDynamics' public 1910 M6 model (``robot/hd1910/``) replaces the BAM actuator
-block; geometry, HOME, policy I/O, rewards and curricula stay on the XL330 task
-factories of this repo. Two things do NOT stay: the firmware-gain and mass domain
+LuwuDynamics' public 1910 M6 model (bundled in BAM as ``feetech_hd1910_7_4V``)
+replaces the actuator block; geometry, HOME, policy I/O, rewards and curricula
+stay on the XL330 task factories of this repo. Two things do NOT stay: the firmware-gain and mass domain
 randomization, both of which describe the servos rather than the robot.
 
 The MJCF masses are left alone — the 2026-12 final CAD export already carries the

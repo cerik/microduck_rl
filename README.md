@@ -144,8 +144,9 @@ MICRODUCK_PLASTIC_GEARS=1 uv run train <TASK_ID> ...   # also forwarded with --h
 uv run scripts/infer_policy.py --plastic-gears ...      # matching CPU rehearsal
 ```
 
-The metal-gear model comes from BAM branch `xl330m288t-mg-rl` (pinned in
-`pyproject.toml`); its identification is documented in BAM
+This repo pins BAM branch `feetech_hd1910`: upstream `main`, plus the Feetech
+HD-1910 model (`params/feetech_hd1910_7_4V`) and the metal-gear XL330-M288-T
+these tasks default to. The metal-gear identification is documented in BAM
 (`docs/identification/current_limit.rst` on branch `xl330m288t-mg`).
 
 At this scale — tiny servos driving a ~800 g biped — actuator fidelity is most

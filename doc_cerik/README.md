@@ -55,7 +55,8 @@
 |---|---|---|
 | 策略 I/O | 61 观测 / 14 动作 | **65 / 15**（`layout.py` 的 `mouth-v1`，嘴是第 15 个动作） |
 | MJCF | 手工改过惯量的 771.5 g 模型 | 2026-12 最终 CAD，16 body、含电池、**820.7 g** |
-| BAM 压降字段 | `vin_drop_resistance_range`（欧姆，配本地 BAM 主线） | **`vin_drop_gain_range`**（V/Nm，配钉住的 `xl330m288t-mg-rl`） |
+| BAM 压降字段 | `vin_drop_resistance_range`（欧姆，配本地 BAM 主线） | **同样是 `vin_drop_resistance_range`（欧姆）**——钉的 `feetech_hd1910` 是从 BAM `main` 切的 |
+| HD-1910 模型放在哪 | 本仓 `robot/hd1910/1910_m6.json` + `actuator/feetech_bam.py` 子类 | **搬进 BAM**：`bam/params/feetech_hd1910_7_4V/m6.json`；子类删除（BAM `main` 的 Feetech 执行器已是 stateful） |
 | DR（kp / 质量） | 改 velocity、standup 的共享常量 | 只在 `tasks/microduck_hd1910_env_cfg.py` 里覆盖，XL330 任务不受影响 |
 
 > ⚠️ **上板还差一步**：板端 `robotd` 仍是 61/14（`duck-ipc-proto::POLICY_OBS_LEN / POLICY_ACTION_LEN`），
