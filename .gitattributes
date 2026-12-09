@@ -1,0 +1,4 @@
+# Board-side helpers are copied to the robot and executed there: a CRLF shebang
+# reads as "bad interpreter: /usr/bin/env python3^M". Store and check them out LF
+# regardless of core.autocrlf, which is true on the Windows training machine.
+doc_cerik/tools/*.py text eol=lf
