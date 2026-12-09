@@ -3,6 +3,10 @@
 这个目录**不是**上游 `microduck_rl` 的一部分，是本机复刻工作的记录与工具：上游的 `docs/`
 讲的是原厂 XL330 机器人，这里的数字都是这台机器上量出来的。
 
+> **机器分工**：训练与仿真在这台 **Windows** 工作站（`E:\Work\Microduck`）；robotd 的 aarch64
+> 二进制在 Ubuntu 编译机上交叉编译（[编译机与部署.md](编译机与部署.md)）；板子是 Radxa Zero 3W。
+> 所以这里的脚本默认按 Windows 运行来写，只有 `tools/` 里少数几个是拷到板上执行的。
+
 ## 文档
 
 | 文件 | 内容 | 性质 |
@@ -26,7 +30,7 @@
 | `check_obs.py` | 用 robotd 自己相信的观测过一遍 ONNX，与它实际发出的目标比对（0.49° 那次就是这么得出的） |
 | `gap_analysis.py` | 把跟踪缺口拆成"幅度不到位"和"响应滞后"两部分，逐关节 |
 | `policy_probe.py` | 不建仿真，直接构造站姿观测问网络：速度指令从 0 到 0.3 时动作到底动没动 |
-| `policy_sim_bam.py` | 用训练时的 BAM 执行器无界面跑部署策略（`infer_policy.py` 的 viewer 依赖在 Windows 上没有） |
+| `policy_sim_bam.py` | 用训练时的 BAM 执行器**无界面**跑部署策略（要 GUI 就用 `scripts/infer_policy.py`，它已支持 Windows） |
 | `policy_watch.py` | 板上限时开策略，按电流/姿态掐断（watchdog 不依赖 SSH 链接） |
 | `posture_check.py` | 用一帧 monitor 数据复现 robotd 的 posture 判定 |
 | `uyvy_to_png.py` | 把 `robotctl frame` 的裸 UYVY 转成 PNG |

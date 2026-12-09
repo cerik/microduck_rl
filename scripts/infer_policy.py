@@ -8,12 +8,18 @@ import math
 import os
 import pickle
 import queue
-import select
 import sys
-import termios
 import threading
 import time
-import tty
+
+# Terminal key reads are Unix-only (termios/tty/select on a stdin fd). Windows
+# goes through msvcrt on the console instead; the training machine is Windows.
+_ON_UNIX = sys.platform != "win32"
+if _ON_UNIX:
+    import select
+    import termios
+    import tty
+import glfw
 import numpy as np
 import mujoco
 import mujoco.viewer
@@ -201,50 +207,80 @@ MOUTH_CLOSED, MOUTH_OPEN = -0.0872664626, 0.5235987756  # rad (layout.py / daemo
 
 
 class TerminalInput:
-    """Single-keypress reader on stdin (cbreak mode, background thread).
+    """Single-keypress reader, background thread.
 
-    Replaces the MuJoCo viewer key_callback: keypresses in the viewer window
-    also fire the viewer's built-in visualization shortcuts (frames, labels,
-    rendering toggles…), so commands are read from the terminal instead.
-    Arrow keys arrive as ESC [ A/B/C/D escape sequences and are translated to
-    symbolic names ("up"/"down"/"left"/"right"); letters are lowercased.
-    cbreak (not raw) mode keeps ISIG enabled, so Ctrl+C still works.
+    Unix: cbreak mode + os.read for ESC-sequence arrow keys.
+    Windows: msvcrt on the console (CONIN$), independent of how sys.stdin is
+    wired, so `uv run` piping stdin does not disable it.
+
+    Keys also arrive through ``launch_passive(key_callback=...)`` when the viewer
+    window has focus. Both feed the same queue; a keystroke reaches exactly one of
+    them (only the foreground window gets input), so nothing is handled twice.
+
+    The viewer's own shortcuts are untouched: letters are only read here when the
+    terminal has focus, and the viewer never consumed them.
     """
 
     _ARROWS = {"A": "up", "B": "down", "C": "right", "D": "left"}
+    # Real codes are RIGHT=262, LEFT=263, DOWN=264, UP=265 - use glfw's constants.
+    _GLFW_ARROWS = {
+        glfw.KEY_UP: "up",
+        glfw.KEY_DOWN: "down",
+        glfw.KEY_LEFT: "left",
+        glfw.KEY_RIGHT: "right",
+    }
 
     def __init__(self):
         self._queue = queue.Queue()
-        self.enabled = sys.stdin.isatty()
-        self._fd = sys.stdin.fileno() if self.enabled else -1
+        self.enabled = True if not _ON_UNIX else sys.stdin.isatty()
+        self._fd = sys.stdin.fileno() if (self.enabled and _ON_UNIX) else -1
         self._old_attrs = None
         self._stop = threading.Event()
 
     def __enter__(self):
         if not self.enabled:
-            print("WARNING: stdin is not a TTY — keyboard control disabled")
+            print("WARNING: stdin is not a TTY - keyboard control disabled")
             return self
-        self._old_attrs = termios.tcgetattr(self._fd)
-        tty.setcbreak(self._fd)
+        if _ON_UNIX:
+            self._old_attrs = termios.tcgetattr(self._fd)
+            tty.setcbreak(self._fd)
         threading.Thread(target=self._reader, daemon=True).start()
         return self
 
     def __exit__(self, *exc):
         self._stop.set()
-        if self._old_attrs is not None:
+        if _ON_UNIX and self._old_attrs is not None:
             termios.tcsetattr(self._fd, termios.TCSADRAIN, self._old_attrs)
 
-    def _read1(self, timeout):
-        """Read one byte from stdin, or None on timeout. os.read (unbuffered):
-        buffered sys.stdin.read would swallow escape-sequence bytes past what
-        select reported ready."""
-        r, _, _ = select.select([self._fd], [], [], timeout)
-        if not r:
-            return None
-        data = os.read(self._fd, 1)
-        return data.decode(errors="ignore") if data else None
-
     def _reader(self):
+        if _ON_UNIX:
+            self._reader_unix()
+        else:
+            self._reader_win()
+
+    def _reader_win(self):
+        import msvcrt
+
+        # Blocking getwch: kbhit polling misses keys when the console input mode
+        # changes (e.g. the viewer window taking and restoring focus).
+        while not self._stop.is_set():
+            try:
+                ch = msvcrt.getwch()
+            except Exception:
+                time.sleep(0.1)
+                continue
+            if ch in ("\x00", "\xe0"):
+                try:
+                    ch2 = msvcrt.getwch()
+                except Exception:
+                    continue
+                name = {"H": "up", "P": "down", "K": "left", "M": "right"}.get(ch2)
+                if name:
+                    self._queue.put(name)
+                continue
+            self._queue.put(ch.lower() if ch.isalpha() else ch)
+
+    def _reader_unix(self):
         while not self._stop.is_set():
             ch = self._read1(0.1)
             if not ch:
@@ -256,6 +292,26 @@ class TerminalInput:
                     if name:
                         self._queue.put(name)
                 continue  # bare ESC / unknown sequence: ignore
+            self._queue.put(ch.lower() if ch.isalpha() else ch)
+
+    def _read1(self, timeout):
+        """Read one byte from stdin, or None on timeout. os.read (unbuffered):
+        buffered sys.stdin.read would swallow escape-sequence bytes past what
+        select reported ready."""
+        r, _, _ = select.select([self._fd], [], [], timeout)
+        if not r:
+            return None
+        data = os.read(self._fd, 1)
+        return data.decode(errors="ignore") if data else None
+
+    def on_viewer_key(self, keycode: int):
+        """GLFW keycode from launch_passive(key_callback=...). Letters arrive as
+        uppercase ASCII."""
+        name = self._GLFW_ARROWS.get(keycode)
+        if name:
+            self._queue.put(name)
+        elif 32 <= keycode <= 126:
+            ch = chr(keycode)
             self._queue.put(ch.lower() if ch.isalpha() else ch)
 
     def get_keys(self):
@@ -1808,7 +1864,8 @@ def main():
     print("  SPACE:            reset head offset to zero")
 
     with TerminalInput() as term, \
-         mujoco.viewer.launch_passive(model, data, show_left_ui=False, show_right_ui=False) as viewer:
+         mujoco.viewer.launch_passive(model, data, key_callback=term.on_viewer_key,
+                                      show_left_ui=False, show_right_ui=False) as viewer:
         odom_overlay = OdomAnchorOverlay(model, load_odom_anchor_sets(args.odom_anchor_points)) \
             if args.odom_anchor_points else None
         odom_compare = OdomCompare(model, load_odom_anchor_sets()) if args.odom_compare else None

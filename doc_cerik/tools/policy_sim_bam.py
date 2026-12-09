@@ -2,23 +2,18 @@
 
 `scripts/infer_policy.py` is the faithful rehearsal — it builds BAM M6 XL330 actuators through
 `bam.mujoco.MujocoController`, which is what training's `BamActuator.edit_spec` turns the file's
-position actuators into. Its own loop needs a viewer and `termios`, neither of which exists on
-Windows, so this imports its construction and runs the loop itself.
+position actuators into. That script is interactive (a viewer plus a keyboard loop), so this
+imports its construction and runs the loop itself, headless and scriptable.
 
     python policy_sim_bam.py <onnx> [--scale 1.0] [--vx 0.05] [--seconds 6]
 """
 import argparse
 import math
 import sys
-import types
 
 import mujoco
 import numpy as np
 
-# infer_policy.py imports these at module scope for its keyboard reader; the reader is never
-# built here, so empty stand-ins are enough to get at the actuator and policy code.
-for _name in ("termios", "tty"):
-    sys.modules.setdefault(_name, types.ModuleType(_name))
 sys.path.insert(0, "scripts")
 import infer_policy as ip  # noqa: E402
 

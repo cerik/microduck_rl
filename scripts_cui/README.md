@@ -265,5 +265,5 @@ Remove-Item Env:MICRODUCK_WARM_START_CKPT, Env:MICRODUCK_BC_EXPERT, Env:MICRODUC
 
 - [`../AGENTS.md`](../AGENTS.md) —— 环境搭建、奖励设计规则、Invariants（必读）
 - `microduck/doc-cerik/README.md`（另一个仓）—— 上机手册总览（物料清单、三台机器、9 步安装顺序）；正文在 `doc-cerik/01`–`05`，舵机部分见其中的 `02-舵机-配置与校准.md`
-- [`../scripts/infer_policy.py`](../scripts/infer_policy.py) —— 训练完在 CPU MuJoCo 里排练策略（**仅 Unix**：它 import `termios`）。Windows 上旧的 `infer_policy_win.py` 没有随迁，无界面替代见 [`../doc_cerik/tools/policy_sim_bam.py`](../doc_cerik/tools/policy_sim_bam.py)
+- [`../scripts/infer_policy.py`](../scripts/infer_policy.py) —— 训练完在 CPU MuJoCo 里排练策略。**Windows 上直接能跑**（`termios` 已按平台屏蔽，按键走 `msvcrt` + viewer 的 `key_callback`）；无界面的自动化跑法见 [`../doc_cerik/tools/policy_sim_bam.py`](../doc_cerik/tools/policy_sim_bam.py)
 - [`../src/mjlab_microduck/tasks/microduck_velocity_env_cfg.py`](../src/mjlab_microduck/tasks/microduck_velocity_env_cfg.py) —— 主动作/奖励配方
