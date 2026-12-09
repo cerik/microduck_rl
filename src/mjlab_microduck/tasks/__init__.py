@@ -292,3 +292,53 @@ for _task_id, _make_cfg, _kw, _rl_cfg, _robot_cfg in _BACKLASH_TASKS:
         rl_cfg=_rl_cfg,
         runner_cls=MicroduckOnPolicyRunner,
     )
+
+# HD-1910 (Feetech) variants — the same tasks on LuwuDynamics' public 1910 M6
+# actuator model, plus the DR that follows the servos rather than the robot
+# (firmware gain, mass). Same MJCF and policy I/O as the XL330 tasks; see
+# microduck_hd1910_env_cfg.py and robot/hd1910/README.md.
+from .microduck_hd1910_env_cfg import (
+    MicroduckHD1910BallKickRlCfg,
+    MicroduckHD1910GroundPickRlCfg,
+    MicroduckHD1910RlCfg,
+    MicroduckHD1910RouladeRlCfg,
+    MicroduckHD1910SitStandRlCfg,
+    MicroduckHD1910StandUpRlCfg,
+    MicroduckHD1910VelStandRlCfg,
+    make_microduck_hd1910_ball_kick_env_cfg,
+    make_microduck_hd1910_ground_pick_env_cfg,
+    make_microduck_hd1910_roulade_env_cfg,
+    make_microduck_hd1910_sitstand_env_cfg,
+    make_microduck_hd1910_standup_env_cfg,
+    make_microduck_hd1910_velocity_env_cfg,
+    make_microduck_hd1910_velstand_env_cfg,
+)
+
+_HD1910_TASKS = (
+    ("Mjlab-Velocity-{}-MicroDuck-HD1910", make_microduck_hd1910_velocity_env_cfg, MicroduckHD1910RlCfg),
+    ("Mjlab-VelStand-{}-MicroDuck-HD1910", make_microduck_hd1910_velstand_env_cfg, MicroduckHD1910VelStandRlCfg),
+    ("Mjlab-StandUp-{}-MicroDuck-HD1910", make_microduck_hd1910_standup_env_cfg, MicroduckHD1910StandUpRlCfg),
+    ("Mjlab-SitStand-{}-MicroDuck-HD1910", make_microduck_hd1910_sitstand_env_cfg, MicroduckHD1910SitStandRlCfg),
+    ("Mjlab-GroundPick-{}-MicroDuck-HD1910", make_microduck_hd1910_ground_pick_env_cfg, MicroduckHD1910GroundPickRlCfg),
+)
+for _task_id, _make_cfg, _rl_cfg in _HD1910_TASKS:
+    for _terrain, _kw in (("Flat", {}), ("Rough", {"rough": True})):
+        register_mjlab_task(
+            task_id=_task_id.format(_terrain),
+            env_cfg=_make_cfg(**_kw),
+            play_env_cfg=_make_cfg(play=True, **_kw),
+            rl_cfg=_rl_cfg,
+            runner_cls=MicroduckOnPolicyRunner,
+        )
+
+for _task_id, _make_cfg, _rl_cfg in (
+    ("Mjlab-BallKick-Flat-MicroDuck-HD1910", make_microduck_hd1910_ball_kick_env_cfg, MicroduckHD1910BallKickRlCfg),
+    ("Mjlab-Roulade-Flat-MicroDuck-HD1910", make_microduck_hd1910_roulade_env_cfg, MicroduckHD1910RouladeRlCfg),
+):
+    register_mjlab_task(
+        task_id=_task_id,
+        env_cfg=_make_cfg(),
+        play_env_cfg=_make_cfg(play=True),
+        rl_cfg=_rl_cfg,
+        runner_cls=MicroduckOnPolicyRunner,
+    )
